@@ -1,0 +1,4 @@
+recordings/
+server.log
+__pycache__/
+*.gguf

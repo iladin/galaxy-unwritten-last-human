@@ -1,0 +1,22 @@
+[
+ {
+  "id": "sf.Script.StandingPerCall",
+  "value": 100
+ },
+ {
+  "id": "sf.Script.StandingPerMinute",
+  "value": 3000
+ },
+ {
+  "id": "sf.Script.FleetPerMinute",
+  "value": 24
+ },
+ {
+  "id": "sf.Script.ShipsPerHour",
+  "value": 10
+ },
+ {
+  "id": "sf.AI.Aggression",
+  "value": 0
+ }
+]

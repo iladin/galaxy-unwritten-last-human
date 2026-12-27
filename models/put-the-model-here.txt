@@ -1,0 +1,1 @@
+Put Qwen3.5-2B-Q4_K_M.gguf in this folder. The README has the link.

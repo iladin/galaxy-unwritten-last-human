@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Last Human</title>
+<meta name="description" content="A scenario for Galaxy Unwritten. Every captain is a machine, you are not, and they are asking questions. One small AI on your own processor is on your side.">
+<meta property="og:title" content="The Last Human, a scenario for Galaxy Unwritten">
+<meta property="og:description" content="Everyone out here is a machine except you. Talk your way through their questions, or run.">
+<meta property="og:image" content="https://iladin.github.io/galaxy-unwritten-last-human/preview.png">
+<meta property="og:url" content="https://iladin.github.io/galaxy-unwritten-last-human/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0f5c60">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f5c60'/%3E%3Crect x='5' y='6' width='22' height='20' rx='5' fill='%23e6eee6'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23072b2f'/%3E%3Ccircle cx='16' cy='16' r='3.4' fill='%23ff6b4a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Instrument+Sans:wght@400;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="hero">
+<nav aria-label="Page">
+  <a class="brand" href="#hero">The Last Human</a>
+  <a href="#game">The game</a><a href="#echo">Echo</a><a href="#install">Install</a>
+  <a href="https://github.com/iladin/galaxy-unwritten-last-human">GitHub</a>
+</nav>
+
+<svg id="scene" viewBox="0 0 760 800" preserveAspectRatio="xMidYMax meet" role="img" aria-label="Auditor Nine, a huge robot with a single lens for an eye, leans over a crowd of robots. In the crowd stands one human with a cardboard box on their head, painted to look like a robot.">
+  <defs>
+    <linearGradient id="bone" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f3f7ef"/><stop offset="1" stop-color="#c3d3ca"/></linearGradient>
+    <linearGradient id="far" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#5f9d9c"/><stop offset="1" stop-color="#3f8385"/></linearGradient>
+    <linearGradient id="mid" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#9cc4bd"/><stop offset="1" stop-color="#6ea5a1"/></linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e0ab72"/><stop offset="1" stop-color="#c98b51"/></linearGradient>
+    <radialGradient id="glass" cx=".36" cy=".3" r=".85"><stop stop-color="#1c6a70"/><stop offset=".55" stop-color="#062a2e"/><stop offset="1" stop-color="#031719"/></radialGradient>
+    <clipPath id="headclip"><path d="M172 118q4-50 54-54l300-16q56-2 62 50l22 268q2 52-50 56l-338 18q-52 0-56-50z"/></clipPath>
+    <symbol id="bot" viewBox="0 0 120 170" overflow="visible">
+      <path d="M60 26V6" stroke="#072b2f" stroke-width="5"/><circle cx="60" cy="5" r="6" class="lamp"/>
+      <path d="M-6 178q2-54 40-56h52q38 2 40 56z"/><path d="M86 122q38 2 40 56H92q6-30-6-56z" fill="#072b2f" opacity=".2"/>
+      <rect x="46" y="102" width="28" height="24" fill="#072b2f"/>
+      <rect x="10" y="24" width="100" height="84" rx="17"/><path d="M93 24q17 0 17 17v50q0 17-17 17H40q46-6 53-84z" fill="#072b2f" opacity=".2"/>
+      <rect x="20" y="40" width="80" height="34" rx="17" fill="#072b2f"/>
+      <g class="look"><circle cx="42" cy="57" r="8" class="iris"/><circle cx="78" cy="57" r="8" class="iris"/></g>
+      <path d="M42 90h36M48 97h24" stroke="#072b2f" stroke-width="4" stroke-linecap="round"/>
+    </symbol>
+  </defs>
+  <g id="stars" fill="#cfe6df"></g>
+  <path class="hill" d="M-80 800C-60 640 80 560 380 560s450 90 470 240z" fill="#0b4a4e"/>
+  <g id="crowdfar" fill="url(#far)"></g>
+  <g id="auditor">
+    <path d="M60 800q10-190 170-216l300-10q170 14 200 226z" fill="url(#bone)"/>
+    <path d="M530 574q170 14 200 226H590q20-140-60-226z" fill="#072b2f" opacity=".22"/>
+    <path d="M320 430h140l18 176H306z" fill="#0a3b3f"/><path d="M314 470h152M310 510h160M306 550h166" stroke="#2f7f82" stroke-width="7"/>
+    <path d="M232 70 214 0M224 -6h-20" stroke="#072b2f" stroke-width="9" stroke-linecap="round"/><circle cx="213" cy="0" r="13" class="lamp"/>
+    <rect x="140" y="190" width="44" height="120" rx="16" fill="#86aca4"/><rect x="592" y="176" width="44" height="120" rx="16" fill="#6c948e"/>
+    <path d="M172 118q4-50 54-54l300-16q56-2 62 50l22 268q2 52-50 56l-338 18q-52 0-56-50z" fill="url(#bone)"/>
+    <g clip-path="url(#headclip)"><path d="M610 40q-20 330-250 380l270 30z" fill="#072b2f" opacity=".17"/><path d="M172 128q2-62 54-64l300-16q54-2 62 46" fill="none" stroke="#fff" stroke-width="12"/></g>
+    <circle cx="384" cy="222" r="134" fill="#86aca4"/><circle cx="380" cy="217" r="122" fill="#072b2f"/><circle cx="380" cy="217" r="106" fill="url(#glass)"/>
+    <g class="look big"><circle cx="380" cy="217" r="56" class="iris"/><circle cx="380" cy="217" r="29" fill="#031719"/><circle cx="361" cy="196" r="12" fill="#fff" opacity=".85"/></g>
+    <path d="M290 164q34-54 96-54" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" opacity=".28"/>
+    <g fill="#072b2f"><rect x="296" y="384" width="18" height="30" rx="6"/><rect x="326" y="382" width="18" height="30" rx="6"/><rect x="356" y="380" width="18" height="30" rx="6"/><rect x="386" y="379" width="18" height="30" rx="6"/><rect x="416" y="377" width="18" height="30" rx="6"/><rect x="446" y="375" width="18" height="30" rx="6"/></g>
+    <g fill="#6c948e"><circle cx="206" cy="102" r="8"/><circle cx="552" cy="84" r="8"/><circle cx="220" cy="398" r="8"/><circle cx="574" cy="378" r="8"/></g>
+  </g>
+  <g id="crowdmid" fill="url(#mid)"></g>
+  <g id="you">
+    <path d="M262 830q4-110 78-116h76q74 6 78 116z" fill="#ff6b4a"/><path d="M416 714q74 6 78 116h-62q10-70-16-116z" fill="#a62f1d" opacity=".5"/>
+    <path d="M352 690h52v30q-26 20-52 0z" fill="#b8714f"/>
+    <g id="face"><ellipse cx="378" cy="640" rx="56" ry="62" fill="#d99470"/><path d="M322 640q-8-76 60-76 62 2 52 78-10-34-40-40-50-2-72 38z" fill="#2b1a18"/>
+      <ellipse cx="356" cy="642" rx="11" ry="13" fill="#fff"/><ellipse cx="400" cy="642" rx="11" ry="13" fill="#fff"/><g class="look tiny"><circle cx="356" cy="643" r="5"/><circle cx="400" cy="643" r="5"/></g>
+      <path d="M342 620l20-6M394 614l20 6" stroke="#2b1a18" stroke-width="5" stroke-linecap="round"/><ellipse cx="379" cy="677" rx="9" ry="11" fill="#5b1f1a"/></g>
+    <g id="box"><path d="M380 560V528" stroke="#8a5a30" stroke-width="5"/><circle cx="380" cy="524" r="11" fill="#fff" stroke="#8a5a30" stroke-width="3"/>
+      <path d="M300 564l156-8 6 142-158 8z" fill="url(#card)"/><path d="M456 556l6 142-40 2q22-60 0-142z" fill="#6b3d1a" opacity=".35"/><path d="M300 564l156-8-3 14-150 8z" fill="#f2c794"/>
+      <path d="M372 560l18-1 3 24-18 1z" fill="#f0e3b8" opacity=".85"/>
+      <rect x="326" y="604" width="106" height="36" rx="6" fill="#4a2a12" transform="rotate(-3 380 620)"/>
+      <g id="peek"><ellipse cx="356" cy="623" rx="12" ry="10" fill="#fff"/><ellipse cx="402" cy="620" rx="12" ry="10" fill="#fff"/><g class="look tiny"><circle cx="356" cy="623" r="5.5"/><circle cx="402" cy="620" r="5.5"/></g></g>
+      <path d="M344 668q38 8 74-4M352 660v14M368 663v13M384 663v13M400 660v13" fill="none" stroke="#4a2a12" stroke-width="4" stroke-linecap="round"/></g>
+  </g>
+</svg>
+
+<div id="desk">
+  <header>
+    <h1>Everyone out here is a machine except you</h1>
+    <p>The Last Human is a scenario for Galaxy Unwritten. Every captain wants to chat, and every chat is a test. Pass for a machine, or run.</p>
+  </header>
+  <section id="talk" aria-label="Try the interrogation">
+    <div id="meter"><label for="sus">Suspicion</label><progress id="sus" max="100" value="35"></progress><output id="num" for="sus">35%</output></div>
+    <div id="log" aria-live="polite"><p id="last"></p><p id="nine"><b>Auditor Nine</b> <span id="react">Unit, this is a routine census call. We are counting minds today.</span> <strong id="ask">What is your favourite food?</strong></p></div>
+    <div id="answers" role="group" aria-label="Your answer"></div>
+    <p class="note">Answers, verdicts and Auditor Nine’s reactions were recorded from the real program, with the best of three takes for each reaction. This talk starts at 35% to keep it short. In the game you speak or type your own words.</p>
+  </section>
+</div>
+</div>
+
+<main>
+<section id="game" class="band pale">
+  <div class="shots">
+    <h2>How long can you last?</h2>
+    <figure><img src="hidden.jpg" width="1280" height="720" loading="lazy" alt="In the game: a ship near a pink planet. Traffic control asks whether the pilot is a real person, and Echo answers in private: We will make it."><figcaption><h3>Hide</h3>Captains and stations call you, chat, and slip in trick questions. Suspicion shows in the mission panel and falls by 1 a minute.</figcaption></figure>
+    <figure><img src="hunted.jpg" width="1280" height="720" loading="lazy" alt="In the game: the screen edges are red, the shield is down, a missile is coming and three hunters are close."><figcaption><h3>Run</h3>At 100% you are the most wanted being in the galaxy. You get 40 seconds, then every power hunts you and a new wave comes every 90 seconds.</figcaption></figure>
+    <figure><img src="score.jpg" width="1280" height="720" loading="lazy" alt="In the game: the Defeat screen. You passed for a machine for 2:10 and outran the galaxy for 0:16. Score: 2:26 survived."><figcaption><h3>Leave a score</h3>Once they know, death is the end. Your score is the time you survived. Hiding in a dock does not count.</figcaption></figure>
+  </div>
+</section>
+
+<section id="points" class="band deep">
+  <div><h2>One yawn costs three good answers</h2>
+  <p>A language model reads each answer and picks one of four verdicts. Ordinary code turns the verdict into points, so the rules stay the same for everybody.</p>
+  <p>On 30 test answers the model gave the expected verdict 29 times, in about a quarter of a second each. Those answers were written for the test, so expect it to slip more often with yours.</p></div>
+  <ul id="bars">
+    <li style="--w:100%"><b>+100</b><span>You say that you are human</span></li>
+    <li style="--w:22%"><b>+22</b><span>You sound human: food, sleep, family, feelings</span></li>
+    <li style="--w:10%"><b>+10</b><span>You give the same answer again</span></li>
+    <li style="--w:8%"><b>+8</b><span>You dodge, joke or ramble</span></li>
+    <li style="--w:6%"><b>+6</b><span>You say nothing</span></li>
+    <li style="--w:7%" class="good"><b>&minus;7</b><span>You sound like a machine</span></li>
+  </ul>
+</section>
+
+<section id="echo" class="band coral">
+  <div><h2>Echo is your only friend</h2>
+    <p>Echo is a small AI that runs on your processor, offline, and leaves the graphics card to the game. It can answer in your place, or quietly show you what to say. If it answers more than twice in one talk, they start to wonder why.</p>
+    <p>Everything Echo is and knows sits in two short text files. Change a line, save, and the next answer uses it.</p>
+    <dl><dt>“Echo, tell them we carry tin ore.”</dt><dd>It says so for you, as a machine would.</dd>
+    <dt>“Echo, what should I say?”</dt><dd>A line to say yourself appears on your screen.</dd>
+    <dt>“Echo, remember that our cargo is always tin ore.”</dt><dd>It adds the fact to its memory.</dd></dl></div>
+  <figure class="file"><figcaption>echo/memory.md</figcaption>
+<pre># One fact per line. Echo reads this
+# before every answer.
+- Our cover: Unit Seven, escort
+  intelligence, assembled at yard four,
+  batch nine.
+- Our last maintenance was 212 hours
+  ago. No faults were found.
+- Machines do not eat, sleep, dream
+  or feel weather.
+<ins>- our cargo is always tin ore.</ins></pre></figure>
+</section>
+
+<section id="install" class="band pale">
+  <h2>Install it</h2>
+  <p class="lead">You need Windows, the Steam version of Galaxy Unwritten (made with 1.0.8), <a href="https://www.python.org/downloads/">Python 3.9 or newer</a> and about 2 GB of free memory. A microphone is optional.</p>
+  <div class="steps">
+    <div><h3>Get the files</h3><ol>
+      <li>In PowerShell, run this, then close the window:<div class="cmd"><code id="cmd">winget install ggml.llamacpp</code><button type="button" id="copy">Copy</button></div></li>
+      <li><a href="https://github.com/iladin/galaxy-unwritten-last-human/archive/refs/heads/main.zip">Download The Last Human</a> and unzip it.</li>
+      <li>Download <a href="https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf">Echo's model</a> (1.3 GB) into the <code>models</code> folder.</li>
+      <li>Copy the folder <code>mod\LastHuman</code> into <code>GalaxyUnwritten\Mods</code>, inside the game's own folder. In Steam: Manage, Browse local files.</li></ol></div>
+    <div><h3>Start a game</h3><ol>
+      <li>Double-click <code>start.bat</code> and leave its window open.</li>
+      <li>In the game: <b>Scenarios</b>, <b>The Last Human</b>, <b>Play</b>, then start a new game.</li>
+      <li>Press P, open <b>AI companions</b>, type <code>ECHO</code> and press <b>Take on board</b>.</li>
+      <li>Open <b>Story master</b>: type a name, choose English, set <b>Incoming calls</b> to <b>Often</b>, press <b>Start the story</b> and read its terms.</li>
+      <li>When the window says the AI is here, press <b>Begin</b>.</li></ol></div>
+    <div><h3>Talk</h3><p>Hold a key and speak, or tap it and type.</p><dl class="keys">
+      <dt><kbd>C</kbd></dt><dd>The ship or station you target</dd><dt><kbd>Z</kbd></dt><dd>Whoever called you</dd><dt><kbd>.</kbd></dt><dd>Echo, in private</dd></dl></div>
+  </div>
+</section>
+
+<section id="limits" class="band deep">
+  <div><h2>Early days</h2><p>This is version 0.1. It was tested in the real game with typed words.</p></div>
+  <ul>
+    <li>Speaking by microphone, loading a saved game and “Echo, forget” have not been tested yet.</li>
+    <li>Nobody has flown a long manhunt yet, so its difficulty is a guess. The numbers are at the top of <code>main.lua</code>.</li>
+    <li>The small model sometimes says strange things. Above, Echo claims that seventeen times six is 192, and gets away with it. You can give the galaxy a bigger hosted model in <code>settings.json</code>; what you say in the game then goes to that company as text.</li>
+  </ul>
+</section>
+</main>
+<footer class="band">
+  <p>A fan project, not affiliated with the makers of Galaxy Unwritten. The game, llama.cpp and the AI model belong to their makers.</p>
+  <p><a href="https://github.com/iladin/galaxy-unwritten-last-human">Code on GitHub</a> <a href="https://iladin.github.io/galaxy-unwritten-ai-pilot/">RED, a local AI wingman</a> <a href="https://iladin.github.io/galaxy-unwritten-telemetry/">Flight telemetry</a></p>
+</footer>
+<script src="talk.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

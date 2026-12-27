@@ -1,0 +1,20 @@
+{
+ "id": "iladin.lasthuman",
+ "name": "The Last Human",
+ "version": "0.1",
+ "author": "iladin",
+ "description": "Every captain in the galaxy is a machine, and you are not. Talk your way through their tests with one local AI on your side. If they find out, run.",
+ "format": 2,
+ "game_version": "1.0.8",
+ "tags": ["Scenario", "Scripts"],
+ "modes": ["sandbox"],
+ "kind": "scenario",
+ "scenario": {
+  "title": ["THE LAST", "HUMAN"],
+  "tagline": "Prove you are a machine",
+  "goal": "Pass for a machine as long as you can. Once they know, survive as long as you can.",
+  "credits": "The Last Human - a scenario for Galaxy Unwritten.",
+  "missions": true,
+  "new_game": { "galaxy": true, "threats": true, "assists": true }
+ }
+}

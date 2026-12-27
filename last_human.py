@@ -1,0 +1,381 @@
+"""The Last Human: speaks for the machines of the galaxy (as the game's storyteller) and for Echo (as an AI companion).
+
+Rules of suspicion are here; the clock, the manhunt and the score are in the scenario's script (mod/LastHuman).
+"""
+import argparse, difflib, json, random, re, sys, threading, time, urllib.error
+from pathlib import Path
+
+from brain import Hosted, Local
+from link import LinkError, PilotLink, Released
+from minds import STEP_OUT, TROUBLE, Echo, Galaxy
+
+HERE = Path(__file__).resolve().parent
+POINTS = {"machine": -7, "odd": 8, "human": 22, "confess": 100}
+SILENCE, REPEATED, RELAYED = 6, 10, 6   # no answer; the same answer again; Echo answers too often in one talk
+CALM_PER_MINUTE = 1
+TALK_SECONDS = 75                       # how long a talk counts as open after the last line
+ASK_ECHO = re.compile(r"\b(what (should|do|can) i (say|answer|tell)|help me|hint|advice|any idea)\b", re.I)
+TALKERS = {"Helion", "Varda", "Orion", "Caldera", "Meridian", "IronWrit", "FreeTraders", "Deepcore"}  # whose captains may call
+AUDITORS = [("auditor_nine", "Auditor Nine", False, "Polite to the point of menace. Collects old human words as a hobby."),
+            ("auditor_vell", "Auditor Vell", True, "Cheerful and gossipy. Lets people talk until they trip over themselves."),
+            ("auditor_oort", "Auditor Oort", False, "Weary, literal, suspicious of jokes. Has never found a human and wants to.")]
+
+
+class Game:
+    """What both seats share."""
+
+    def __init__(self, galaxy, echo, settings, record):
+        self.galaxy, self.echo, self.rules, self.record = galaxy, echo, settings["game"], record
+        self.lock = threading.RLock()
+        self.suspicion, self.hunted = 0.0, False
+        self.relay, self.reported = None, None
+        self.talk = None          # {person, who, question, at, by_echo, answers}
+        self.queue = []           # what Echo said for the player: the storyteller's side answers it
+        self.hint = None          # a question Echo may help with
+        self.stop = threading.Event()
+        self.moment = {}
+        self.last_call = None     # game time of the last word on the radio
+        self.objective = ""
+
+    def note(self, kind, **data):
+        with self.lock:
+            self.record.write(json.dumps({"at": round(time.time(), 2), "kind": kind, **data}, ensure_ascii=False) + "\n")
+            self.record.flush()
+
+    def open_talk(self):
+        return self.talk if self.talk and time.monotonic() - self.talk["at"] < TALK_SECONDS else None
+
+
+class Teller:
+    """The storyteller's seat: every voice of the galaxy."""
+
+    def __init__(self, link, game):
+        self.link, self.g = link, game
+
+    def act(self, *actions):
+        answer = self.link.call("act", actions=list(actions))
+        for r in answer.get("results", []):
+            if not r.get("ok"):
+                self.g.note("act_refused", result=r)
+        return answer.get("results", [])
+
+    def begin(self):
+        book = self.link.call("take_pilot", pilot="Storyteller")
+        self.g.moment = book.get("moment", {})
+        notes = {n.get("key"): n.get("text", "") for n in self.link.call("story", part="notes").get("notes", []) if isinstance(n, dict)}
+        with self.g.lock:
+            if m := re.match(r"([\d.]+) (\d)", notes.get("suspicion", "")):
+                self.g.suspicion, self.g.hunted = float(m[1]), m[2] == "1"
+        self.act(*({"do": "person", "key": k, "name": n, "title": "The Census", "female": f, "nature": x} for k, n, f, x in AUDITORS),
+                 {"do": "recap", "to_yourself": "The Last Human: every person is a machine, the player hides that they are human.",
+                  "so_far": "You fly as Unit Seven among machines. The Census is looking for the last human."})
+        self.report()
+        print("The galaxy is listening.", flush=True)
+
+    def report(self):
+        """Tells the scenario's script how things stand: the relay ship's name carries it."""
+        g = self.g
+        word = "HUNTED" if g.hunted else str(round(g.suspicion))
+        if word == g.reported:
+            return
+        ships = self.link.call("see", what="player").get("player", {}).get("owns_ships", [])
+        ship = next((s for s in ships if s["name"].startswith("LINK ")), None) or next((s for s in ships if s["class"] == "Lancer"), None)
+        if not ship:
+            return
+        done = self.act({"do": "set_ship", "ship": ship["id"], "name": f"LINK {word}"},
+                        {"do": "note", "key": "suspicion", "text": f"{g.suspicion:.1f} {int(g.hunted)}"})
+        if done and done[0].get("ok"):
+            g.reported = word
+
+    def suspect(self, by, why):
+        g = self.g
+        with g.lock:
+            before, g.suspicion = g.suspicion, max(0.0, min(100.0, g.suspicion + by))
+            found = g.suspicion >= 100 and not g.hunted
+            g.hunted = g.hunted or found
+        g.note("suspicion", was=round(before, 1), now=round(g.suspicion, 1), why=why)
+        print(f"  suspicion {before:.0f} -> {g.suspicion:.0f} ({why})", flush=True)
+        return found
+
+    def speak(self, person, text, **more):
+        g = self.g
+        done = self.act({"do": "call", "person": person, "text": text[:400], "seconds": 45, **more})
+        g.last_call = g.moment.get("time")
+        ok = bool(done and done[0].get("ok"))
+        g.note("npc", person=person, text=text, ok=ok)
+        print(f"  {person}: {text}", flush=True)
+        return ok
+
+    def heard(self, event, by="player"):
+        """The player, or Echo for them, has said something to somebody."""
+        g = self.g
+        said = str(event.get("they_say") or event.get("answer") or event.get("text") or event.get("words") or "").strip()
+        who = event.get("who") or {}
+        person = event.get("person") or who.get("person")
+        if isinstance(person, dict):
+            person = person.get("person") or person.get("key")
+        if not person:
+            return
+        with g.lock:
+            old = g.open_talk()
+            talk = old if old and old["person"] == person else \
+                {"person": person, "who": who, "question": "What do you want, pilot?", "by_echo": 0, "answers": []}
+            talk["who"] = who or talk["who"]
+        if TROUBLE.search(said):
+            self.speak(person, STEP_OUT, out_of_story=True, open=False)
+            g.talk = None
+            return
+        berth = {"clearance": "refused" if g.hunted or g.suspicion >= 80 else "granted"} if event.get("asks_for_a_berth") else {}
+        if g.hunted:
+            text = g.galaxy.line(talk["who"], said, "", 100, "", "This is the human everybody hunts, and you hate and fear them. Threaten or refuse them.")
+            self.speak(person, text, open=False, hang_up=2, **berth)
+            return
+        if not said:
+            found, verdict = self.suspect(SILENCE, "no answer"), "odd"
+        else:
+            verdict = g.galaxy.judge(talk["question"], said)
+            points = POINTS[verdict]
+            why = f"{verdict}: {said[:60]}"
+            if berth and verdict != "confess":
+                points = min(points, 0)          # asking for a berth is what every pilot does
+            if any(difflib.SequenceMatcher(None, said.lower(), a.lower()).ratio() > 0.85 for a in talk["answers"]):
+                points, why = REPEATED, "the same answer again"
+            if by == "echo":
+                talk["by_echo"] += 1
+                if talk["by_echo"] > g.rules["echo_free_answers"]:
+                    points, why = points + RELAYED, why + ", and another unit keeps answering"
+            found = self.suspect(points, why)
+            talk["answers"].append(said)
+        if found:
+            self.discovered(person, talk, said)
+            return
+        ending = len(talk["answers"]) >= 4 and g.suspicion < 60 or not said
+        test = "" if ending else g.galaxy.test()
+        note = "Another machine aboard keeps answering for the pilot, which is odd." if talk["by_echo"] > g.rules["echo_free_answers"] else ""
+        text = g.galaxy.line(talk["who"], said or "(silence)", verdict, g.suspicion, test, note)
+        self.speak(person, text, open=not ending, regard_by={"machine": 3, "odd": -2, "human": -6}.get(verdict, 0), **berth)
+        self.report()
+        with g.lock:
+            talk.update(question=test or text, at=time.monotonic())
+            g.talk = None if ending else talk
+            if test and (g.suspicion >= g.rules["echo_helps_from_suspicion"] or random.random() < 0.4):
+                g.hint = test
+
+    def discovered(self, person, talk, said):
+        self.g.talk = None
+        self.speak(person, "That was no machine. That was a human. All stations, all ships: I have found the last human!", open=False, hang_up=30)
+        self.act({"do": "news", "subject": "HUMAN FOUND", "from": "The Census",
+                  "text": "The last human is alive and flies as Unit Seven. Every power has agreed on one thing: a price on their head."})
+        self.report()
+        print("  *** DISCOVERED ***", flush=True)
+
+    def call_the_player(self):
+        """Somebody wants to chat: an auditor, or a captain who happens to be near."""
+        g, m = self.g, self.g.moment
+        now = m.get("time", 0)
+        if g.last_call is None:
+            g.last_call = now - g.rules["seconds_between_calls"] + 45   # the first call comes soon
+        if g.hunted or g.open_talk() or not m.get("in_flight") or now - g.last_call < g.rules["seconds_between_calls"]:
+            return
+        if m.get("next_call_out_of_the_blue_in_seconds", 0) > 0 or (m.get("tension") or 0) > 40:
+            return
+        g.last_call = now
+        key, name, _, nature = random.choice(AUDITORS)
+        who = {"name": name, "title": "The Census", "nature": nature}
+        if random.random() < 0.5 and (near := self.somebody_near(m.get("sector"))):
+            key, who = near
+        text = g.galaxy.opener()
+        if self.speak(key, text):
+            with g.lock:
+                g.talk = {"person": key, "who": who, "question": text, "at": time.monotonic(), "by_echo": 0, "answers": []}
+                if random.random() < 0.6:
+                    g.hint = text
+
+    def somebody_near(self, sector):
+        try:
+            seen = self.link.call("see", what="sector", id=str(sector))
+            inside = seen["sector"] if isinstance(seen.get("sector"), dict) else {}
+            ships = [s for s in seen.get("ships") or inside.get("ships") or [] if s.get("owner") in TALKERS]
+            done = {}
+            for ship in random.sample(ships, min(6, len(ships))):   # some fly without anybody aboard
+                done = self.act({"do": "take_over", "ship": ship["id"]})[0]
+                if done.get("ok"):
+                    break
+            self.g.note("take_over", result=done)
+            key = done.get("person") or done.get("key")
+            return (key, {"name": done.get("name", "a captain"), "title": done.get("title", "captain"), "nature": done.get("nature", "")}) if key else None
+        except (LinkError, IndexError, KeyError):
+            return None
+
+    def watch(self):
+        g = self.g
+        self.begin()
+        calm = None
+        while not g.stop.is_set():
+            heard = self.link.call("wait", seconds=1)
+            g.moment = heard.get("moment") or g.moment
+            for e in heard.get("events", []):
+                g.note("story", event=e)
+                kind = e.get("event")
+                if kind in ("hailed", "answered", "player_wrote", "attacked"):
+                    if kind == "attacked" and not e.get("they_say"):
+                        if e.get("person"):
+                            self.speak(e["person"], random.choice(["Hostile fire logged. Your aim is almost organic.",
+                                                                   "Error, error, why are you shooting? A machine would have a reason!"]), open=False)
+                        continue
+                    self.heard(e)
+                elif kind == "keep_the_book":
+                    self.act({"do": "recap", "to_yourself": f"Suspicion {g.suspicion:.0f}, hunted {g.hunted}.",
+                              "so_far": "The galaxy has found out that you are human." if g.hunted else "You still pass for a machine."})
+            while g.queue:
+                line = g.queue.pop(0)
+                if talk := g.open_talk():
+                    self.heard({"they_say": line, "person": talk["person"], "who": talk["who"]}, "echo")
+            now = g.moment.get("time") or 0
+            calm = now if calm is None or now < calm else calm
+            if now - calm >= 60:
+                calm = now
+                if not g.hunted and g.suspicion > 0:
+                    self.suspect(-CALM_PER_MINUTE, "time passes")
+            self.report()
+            self.call_the_player()
+
+
+class Friend:
+    """Echo's seat."""
+
+    def __init__(self, link, game, name):
+        self.link, self.g, self.name = link, game, name
+
+    def say(self, text):
+        print(f"  {self.name}: {text}", flush=True)
+        try:
+            self.link.call("say", text=text[:400])
+            self.g.note("echo", text=text)
+            return True
+        except Released:
+            raise
+        except LinkError as why:
+            self.g.note("echo_refused", text=text, why=str(why))
+            return False
+
+    def show(self, note):
+        try:
+            self.link.call("show", panel="radio", note=note[:120], seconds=25)
+            self.g.note("hint", text=note)
+        except Released:
+            raise
+        except LinkError as why:
+            self.g.note("hint_refused", text=note, why=str(why))
+        print(f"  {self.name} (on screen): {note}", flush=True)
+
+    def hear(self, text):
+        g, echo = self.g, self.g.echo
+        words = re.sub(rf"^\W*{re.escape(self.name)}\b[\s,.:!]*", "", text, flags=re.I).strip()
+        print(f"  You -> {self.name}: {words}", flush=True)
+        if TROUBLE.search(words):
+            return self.say(STEP_OUT)
+        if m := re.match(r"(?:please\s+)?remember(?:\s+that)?[\s:,]+(.+)", words, re.I):
+            return self.say(f"Stored: {echo.remember(m[1])}.")
+        if m := re.match(r"(?:please\s+)?forget(?:\s+that|\s+about)?[\s:,]+(.+)", words, re.I):
+            gone = echo.forget(m[1])
+            return self.say(f"Deleted: {gone}" if gone else "I have nothing like that in memory.")
+        talk = g.open_talk()
+        if talk and not g.hunted and not ASK_ECHO.search(words):
+            line = echo.speak_for(talk["question"], words)
+            self.say(line)
+            g.queue.append(line)
+            return
+        if talk and not g.hunted:
+            return self.show("Say: " + echo.hint(talk["question"]))
+        facts = "The whole galaxy hunts you both. Every minute counts." if g.hunted else \
+            f"The galaxy's suspicion that the pilot is human: {g.suspicion:.0f} of 100."
+        m = g.moment
+        self.say(echo.chat(f"{facts} You are in {m.get('sector_name', 'space')}. Hull {m.get('hull')}%, shield {m.get('shield')}%.", words))
+
+    def watch(self):
+        g = self.g
+        self.link.call("take_pilot", pilot=self.name)
+        print(f"{self.name} is aboard.", flush=True)
+        while not g.stop.is_set():
+            for e in self.link.call("wait", seconds=1).get("events", []):
+                g.note("ship", event=e)
+                if e.get("event") == "chat" and e.get("may_command") and e.get("text") and e.get("to") in (None, "you", "open"):
+                    self.hear(e["text"])
+                elif e.get("event") == "spoken_to" and (text := e.get("text") or e.get("they_say")):
+                    line = g.echo.speak_for(text, "vouch for me")
+                    self.say(line)
+                    g.queue.append(line)
+            if g.hint:
+                question, g.hint = g.hint, None
+                self.show("Say: " + g.echo.hint(question))
+
+
+def keep_seat(game, make, tool, hint):
+    """Takes the seat, and takes it again after a load or a dropped connection."""
+    said, link = None, None
+    while not game.stop.is_set():
+        try:
+            link = link or PilotLink(tool) if tool else link or PilotLink()
+            make(link).watch()
+        except (LinkError, OSError, urllib.error.URLError, KeyError, ValueError) as problem:
+            game.note("trouble", why=repr(problem))
+            if str(problem) != said:
+                said = str(problem)
+                print(f"Waiting: {said}\n  {hint}", flush=True)
+            if link and link.proc.poll() is not None:
+                link = None
+            game.reported = None
+            game.stop.wait(3)
+    if link:
+        try:
+            link.call("release_pilot")
+        except LinkError:
+            pass
+        link.close()
+
+
+def main():
+    p = argparse.ArgumentParser(description="The galaxy's voices and Echo, for the scenario The Last Human.")
+    p.add_argument("--name", default="ECHO", help="your companion's name in the game")
+    p.add_argument("--tool", help="path of gu_modder.exe")
+    p.add_argument("--seconds", type=float, help="stop by itself after so long (for tests)")
+    args = p.parse_args()
+    settings = json.loads((HERE / "settings.json").read_text(encoding="utf-8-sig"))
+    print("Waking Echo (on the processor)...", flush=True)
+    local = None
+    try:
+        local = Local(settings["ally"]["model"], settings["ally"]["threads"])
+        g = settings["galaxy"]
+        galaxy = Galaxy(local if g["use"] == "local" else Hosted(g["url"], g["model"], g["key_variable"], g.get("extra")))
+        echo = Echo(local)
+        galaxy.judge("Who are you?", "Unit Seven.")          # reads the fixed text now, not at the first answer
+        echo.hint("Who are you?")
+    except (RuntimeError, OSError) as problem:
+        if local:
+            local.close()
+        return str(problem)
+    (HERE / "recordings").mkdir(exist_ok=True)
+    with open(HERE / "recordings" / time.strftime("%Y%m%d-%H%M%S.jsonl"), "w", encoding="utf-8") as record:
+        game = Game(galaxy, echo, settings, record)
+        print(f"Ready. The galaxy speaks through {'the same local model' if g['use'] == 'local' else g['model']}. Ctrl+C stops it.", flush=True)
+        seats = [threading.Thread(target=keep_seat, args=(game, lambda l: Teller(l, game), args.tool,
+                                  "In the game: Story master page, choose English, Start the story, then Begin.")),
+                 threading.Thread(target=keep_seat, args=(game, lambda l: Friend(l, game, args.name), args.tool,
+                                  f"In the game: AI companions page, take a companion named {args.name} on board."))]
+        for s in seats:
+            s.start()
+        end = time.monotonic() + (args.seconds or 1e9)
+        try:
+            while time.monotonic() < end and any(s.is_alive() for s in seats):
+                time.sleep(0.3)
+        except KeyboardInterrupt:
+            pass
+        game.stop.set()
+        for s in seats:
+            s.join(15)
+    local.close()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

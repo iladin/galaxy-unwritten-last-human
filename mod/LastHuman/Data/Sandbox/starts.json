@@ -1,0 +1,13 @@
+[
+ {
+  "id": "Normal",
+  "name": "Unit Seven",
+  "description": "You fly a heavy corvette under a dead machine's registration. As far as anybody knows you are Unit Seven, an escort intelligence with a clean record. Do not let them find out what is really in the cockpit.",
+  "credits": 50000,
+  "ship": "HelionSunbreaker"
+ },
+ {
+  "id": "Enlisted",
+  "remove": true
+ }
+]
