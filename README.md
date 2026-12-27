@@ -40,6 +40,9 @@ Hold a key and speak, or tap it and type.
   you say it to the other captain (C, Z or the open microphone): Echo takes it and nobody judges it.
 - "Echo, tell them we carry tin ore": Echo says that for you.
 - "Echo, what should I say?": Echo shows you a line to say yourself, at the top left under the mission panel. It also does so unasked now and then.
+- To end a call: say "end call", "goodbye" or "we are done", tell Echo "end the call", or press Shift+Z. It costs nothing once you have answered
+  one question; hanging up before that adds 6.
+- With an open microphone, wear a headset if you can. Echo's own voice, heard by the microphone, is not counted as your answer.
 - After two answers by Echo in one talk, the others start to wonder why another unit keeps speaking.
 
 ## Suspicion

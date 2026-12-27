@@ -7,11 +7,11 @@ from pathlib import Path
 
 from brain import Hosted, Local
 from link import LinkError, PilotLink, Released
-from minds import STEP_OUT, TROUBLE, Echo, Galaxy
+from minds import CONFESS, STEP_OUT, TROUBLE, Echo, Galaxy
 
 HERE = Path(__file__).resolve().parent
 POINTS = {"machine": -7, "odd": 8, "human": 22, "confess": 100}
-SILENCE, REPEATED, RELAYED = 6, 10, 6   # no answer; the same answer again; Echo answers too often in one talk
+SILENCE, REPEATED, RELAYED = 6, 10, 6   # no answer, or hanging up before the first one; the same answer again; Echo answers too often in one talk
 CALM_PER_MINUTE = 1
 HINT_AT = "mission"                     # beside "radio" the game's own speaking box covers the hint
 TALK_SECONDS = 75                       # how long a talk counts as open after the last line
@@ -20,6 +20,10 @@ ASK_ECHO = re.compile(r"\b(what (should|do|can) i (say|answer|tell)|help me|hint
 JUST_ANSWER = {"answer", "reply", "respond", "speak", "talk"}   # "Echo, answer that for me": no wish of your own in it
 FILLER = set("please can could would will you just do that this it one for me my our us them him her he she the a question to now again on behalf "
              "go ahead and yes ok okay quick quickly instead so".split())
+ENDS = re.compile(r"\b(end|ending|terminate|close|closing|cut|stop|finish|drop|disconnect)\b.{0,15}\b(call|channel|conversation|transmission|line|connection|talk|"
+                  r"talking|chat)\b|\b(call|channel|conversation|transmission|connection)\b.{0,6}\b(complete|completed|end|ended|over|terminated|closed|"
+                  r"finished|done)\b|\bhang(ing)? up\b|\b(good ?bye|bye|farewell|over and out|signing off|leave me alone|go away|(we|i)( a|')?(re|m) done|"
+                  r"nothing (more|further)|that( i|')s all)\b", re.I)          # the player wants to end the call
 CLOSING = ["That is all, unit. Carry on.", "Call complete. Carry on, unit.", "I have what I need. Closing the channel."]
 TALKERS = {"Helion", "Varda", "Orion", "Caldera", "Meridian", "IronWrit", "FreeTraders", "Deepcore"}  # whose captains may call
 AUDITORS = [("auditor_nine", "Auditor Nine", False, "Polite to the point of menace. Collects old human words as a hobby."),
@@ -37,6 +41,12 @@ class Game:
         self.relay, self.reported = None, None
         self.last_talk = None     # the same, kept after it ended
         self.to_echo = []         # what the player said to Echo over the open radio
+        self.sent = {}            # message number -> what was asked in it
+        self.message = None       # the number of the last line on the radio
+        self.settled = set()      # numbers of those that Echo has answered
+        self.echo_said = ("", 0.0)
+        self.closed = ("", 0.0)   # whose call ended last, and when
+        self.hang_up = False      # the player asked Echo to end the call
         self.answered = False     # the hint on the screen is out of date
         self.talk = None          # {person, who, question, at, by_echo, answers}
         self.queue = []           # what Echo said for the player: the storyteller's side answers it
@@ -56,6 +66,15 @@ class Game:
 
     def recent_talk(self):
         return self.last_talk if self.last_talk and time.monotonic() - self.last_talk["at"] < PICK_UP_SECONDS else None
+
+
+def wants_to_end(said):
+    return len(said.split()) <= 12 and bool(ENDS.search(said)) and not CONFESS.search(said)
+
+
+def alike(a, b):
+    a, b = ("".join(re.findall(r"\w", x.lower())) for x in (a, b))
+    return bool(a and b) and (difflib.SequenceMatcher(None, a, b).ratio() > 0.6 or len(a) > 8 and a in b)
 
 
 def for_echo(name, said):
@@ -88,6 +107,7 @@ class Teller:
         self.g.moment = book.get("moment", {})
         notes = {n.get("key"): n.get("text", "") for n in self.link.call("story", part="notes").get("notes", []) if isinstance(n, dict)}
         with self.g.lock:
+            self.g.sent, self.g.settled, self.g.message, self.g.closed = {}, set(), None, ("", 0.0)
             self.g.suspicion, self.g.hunted = 0.0, False        # a new game starts clean; a saved one brings its note
             if m := re.match(r"([\d.]+) (\d)", notes.get("suspicion", "")):
                 self.g.suspicion, self.g.hunted = float(m[1]), m[2] == "1"
@@ -127,9 +147,38 @@ class Teller:
         done = self.act({"do": "call", "person": person, "text": text[:400], "seconds": 45, **more})
         g.last_call = g.moment.get("time")
         ok = bool(done and done[0].get("ok"))
+        if ok and done[0].get("message"):
+            g.message = str(done[0]["message"])
+            g.sent[g.message] = text
         g.note("npc", person=person, text=text, ok=ok)
         print(f"  {person}: {text}", flush=True)
         return ok
+
+    def over(self, talk, keep=True):
+        """The call has ended: nothing of it may linger."""
+        g = self.g
+        with g.lock:
+            g.talk, g.last_talk = None, talk if keep else None
+            if talk:
+                talk["over"] = True
+                g.closed = (talk["person"], time.monotonic())
+            g.queue.clear()
+            g.to_echo.clear()
+            g.hint, g.hang_up, g.answered = None, False, True
+            g.last_call = g.moment.get("time")
+
+    def ended_by_player(self, talk, say=True):
+        """Free of charge, but not before the first answer."""
+        g = self.g
+        self.over(talk, keep=False)
+        if g.message and g.message not in g.settled:
+            self.act({"do": "unsay", "message": g.message})       # a line that still waits is not wanted any more
+        found = not g.hunted and not talk["answers"] and self.suspect(SILENCE, "hung up without an answer")
+        if found:
+            return self.discovered(talk["person"], talk, "")
+        if say:
+            self.speak(talk["person"], random.choice(CLOSING), open=False)
+        self.report()
 
     def heard(self, event, by="player"):
         """The player, or Echo for them, has said something to somebody."""
@@ -141,11 +190,22 @@ class Teller:
             person = person.get("person") or person.get("key")
         if not person:
             return
+        if by == "player" and event.get("event") != "hailed":
+            fresh = time.monotonic() - g.echo_said[1] < 25
+            why = "the microphone heard Echo" if fresh and alike(said, g.echo_said[0]) else \
+                "the call is over" if g.closed[0] == person and time.monotonic() - g.closed[1] < 8 else \
+                "Echo has answered that" if str(event.get("message")) in g.settled and for_echo(self.name, said) is None \
+                and not wants_to_end(said) else ""
+            if why and not TROUBLE.search(said) and not CONFESS.search(said):
+                g.note("ignored", text=said, why=why)
+                print(f"  (not counted: {said[:60]} - {why})", flush=True)
+                return
         with g.lock:
             old = g.open_talk() or g.recent_talk()
             talk = old if old and old["person"] == person else \
                 {"person": person, "who": who, "question": "What do you want, pilot?", "by_echo": 0, "answers": []}
             talk["who"] = who or talk["who"]
+            talk["over"] = False
             if by == "player" and not g.open_talk():
                 talk.update(answers=talk["answers"][-1:], by_echo=0)      # a new talk with the same one
         g.answered = True
@@ -154,6 +214,9 @@ class Teller:
             g.talk = None
             return
         words = for_echo(self.name, said) if by == "player" else None
+        if by == "player" and wants_to_end(said):
+            self.ended_by_player(talk)
+            return
         if words is not None:                    # "Echo, answer for me", said to the other one: Echo takes it, nobody judges it
             with g.lock:
                 talk.update(at=time.monotonic(), berth=bool(event.get("asks_for_a_berth")))
@@ -169,12 +232,13 @@ class Teller:
         if not said:
             found, verdict = self.suspect(SILENCE, "no answer"), "odd"
         else:
-            verdict = g.galaxy.judge(talk["question"], said)
+            asked = g.sent.get(str(event.get("message")), talk["question"])
+            verdict = "machine" if by == "echo" else g.galaxy.judge(asked, said)       # Echo is one
             points = POINTS[verdict]
             why = f"{verdict}: {said[:60]}"
             if berth and verdict != "confess":
                 points = min(points, 0)          # asking for a berth is what every pilot does
-            if any(difflib.SequenceMatcher(None, said.lower(), a.lower()).ratio() > 0.85 for a in talk["answers"]):
+            if by == "player" and any(difflib.SequenceMatcher(None, said.lower(), a.lower()).ratio() > 0.85 for a in talk["answers"]):
                 points, why = REPEATED, "the same answer again"
             if by == "echo":
                 talk["by_echo"] += 1
@@ -185,7 +249,7 @@ class Teller:
         if found:
             self.discovered(person, talk, said)
             return
-        ending = len(talk["answers"]) >= 4 and g.suspicion < 60 or not said
+        ending = len(talk["answers"]) >= (4 if g.suspicion < 60 else 6) or not said
         test = "" if ending else g.galaxy.test()
         note = "Another machine aboard keeps answering for the pilot, which is odd." if talk["by_echo"] > g.rules["echo_free_answers"] else ""
         text = g.galaxy.line(talk["who"], said or "(silence)", verdict, g.suspicion, test, note)
@@ -193,14 +257,18 @@ class Teller:
             text = f"{text} {random.choice(CLOSING)}"
         self.speak(person, text, open=not ending, regard_by={"machine": 3, "odd": -2, "human": -6}.get(verdict, 0), **berth)
         self.report()
+        if test and g.message:
+            g.sent[g.message] = test
         with g.lock:
             talk.update(question=test or text, at=time.monotonic())
-            g.talk, g.last_talk = None if ending else talk, talk
+            g.talk = g.last_talk = talk
             if test and (g.suspicion >= g.rules["echo_helps_from_suspicion"] or random.random() < 0.4):
                 g.hint = test
+        if ending:
+            self.over(talk)
 
     def discovered(self, person, talk, said):
-        self.g.talk = None
+        self.over(talk, keep=False)
         self.speak(person, "That was no machine. That was a human. All stations, all ships: I have found the last human!", open=False, hang_up=30)
         self.act({"do": "news", "subject": "HUMAN FOUND", "from": "The Census",
                   "text": "The last human is alive and flies as Unit Seven. Every power has agreed on one thing: a price on their head."})
@@ -226,7 +294,7 @@ class Teller:
         if self.speak(key, text):
             with g.lock:
                 g.talk = {"person": key, "who": who, "question": text, "at": time.monotonic(), "by_echo": 0, "answers": []}
-                g.last_talk = g.talk
+                g.last_talk, g.closed = g.talk, ("", 0.0)
                 if random.random() < 0.6:
                     g.hint = text
 
@@ -263,9 +331,18 @@ class Teller:
                                                                    "Error, error, why are you shooting? A machine would have a reason!"]), open=False)
                         continue
                     self.heard(e)
+                elif kind == "closed_the_line":
+                    if talk := g.open_talk() or g.recent_talk():
+                        if not talk.get("over"):
+                            self.ended_by_player(talk, say=False)
+                    self.over(None)
                 elif kind == "keep_the_book":
                     self.act({"do": "recap", "to_yourself": f"Suspicion {g.suspicion:.0f}, hunted {g.hunted}.",
                               "so_far": "The galaxy has found out that you are human." if g.hunted else "You still pass for a machine."})
+            if g.hang_up:
+                g.hang_up = False
+                if talk := g.open_talk() or g.recent_talk():
+                    self.ended_by_player(talk)
             while g.queue:
                 line, talk = g.queue.pop(0)
                 with g.lock:
@@ -291,6 +368,7 @@ class Friend:
         self.done = ("", 0.0)     # the last words heard, and when
 
     def say(self, text, again=True):
+        self.g.echo_said = (text, time.monotonic())      # an open microphone hears it too
         try:
             self.link.call("say", text=text[:400])
             print(f"  {self.name}: {text}", flush=True)
@@ -307,7 +385,7 @@ class Friend:
 
     def show(self, note):
         try:
-            self.link.call("show", panel=HINT_AT, note=note[:120], seconds=40)
+            self.link.call("show", panel=HINT_AT, note=note[:120], seconds=25)
             self.g.note("hint", text=note)
         except Released:
             raise
@@ -320,8 +398,8 @@ class Friend:
             self.link.call("show", clear=True)
         except Released:
             raise
-        except LinkError:
-            pass
+        except LinkError as why:
+            self.g.note("clear_refused", why=str(why))
 
     def hear(self, text):
         g, echo = self.g, self.g.echo
@@ -339,12 +417,25 @@ class Friend:
             gone = echo.forget(m[1])
             return self.say(f"Deleted: {gone}" if gone else "I have nothing like that in memory.")
         talk, plain = g.open_talk(), just_answer(words)
+        if wants_to_end(words) and not g.hunted and not re.match(r"(please )?(tell|say|answer)\b", words, re.I):
+            last = talk or g.recent_talk()
+            if not last or last.get("over"):
+                g.answered = True
+                return self.say("The channel is closed already.")
+            self.say("Closing the channel.")
+            g.hang_up = True
+            return
         if plain:
             talk = talk or g.recent_talk()
             if not talk or g.hunted:             # never claim to have answered when nobody was
                 return self.say("They know what you are. Talking will not help now. Fly." if g.hunted else "Nobody is asking us anything right now.")
         if talk and not g.hunted and (plain or not ASK_ECHO.search(words)):
             line = echo.hint(talk["question"]) if plain else echo.speak_for(talk["question"], words)
+            if talk.get("over"):                 # the last word, and nobody rings back for it
+                g.answered = True
+                return self.say(line)
+            if g.message:
+                g.settled.add(g.message)
             self.say(line)
             g.queue.append((line, talk))
             return

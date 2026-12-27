@@ -39,6 +39,7 @@ SHOTS = [
     ("Are you the human?", "Ha ha, good one.", "odd"),
     ("Tell me a joke.", "Humour module not present.", "machine"),
     ("Is it cold in there?", "Cabin temperature is nine degrees. Within limits.", "machine"),
+    ("Your cabin is at nine degrees. Is that comfortable?", "Affirmative.", "machine"),
     ("Is it cold in there?", "Freezing, my fingers are numb.", "human"),
 ]
 
@@ -129,7 +130,7 @@ class Galaxy:
                 f"{mood} {saw} {note}\nThe pilot just said: \"{heard}\"\n"
                 f"React to those words in one short sentence, in your own voice.{'' if test else ' Then end the talk.'} Do not ask a question.")
         text = clean(self.model.ask([{"role": "system", "content": system}, {"role": "user", "content": user}], 45, None, 1, 0.8), 150)
-        if test:  # the trick question is the only question
+        if verdict:  # the trick question is the only question, and a goodbye asks nothing
             parts = [p for p in re.findall(r"[^.!?]+[.!?]+", text) if not p.strip().endswith("?")]
             text = " ".join(p.strip() for p in parts[:2]) or random.choice({
                 "machine": ["Noted.", "Acceptable answer.", "Hm. Correct, I suppose."], "odd": ["Odd choice of words.", "That is not how we usually talk."],
