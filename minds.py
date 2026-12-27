@@ -55,6 +55,33 @@ def lines(path):
     return [t for t in (l.strip() for l in (HERE / path).read_text(encoding="utf-8-sig").splitlines()) if t and not t.startswith("#")]
 
 
+ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
+TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
+SUM = re.compile(r"\b([\w-]+(?: [a-z]+)?) (times|multiplied by|plus|minus) ([\w-]+(?: [a-z]+)?)", re.I)
+
+
+def number(words):
+    """'seventeen', 'forty two' or '42' -> the number, or None"""
+    total = 0
+    for w in re.split(r"[\s-]+", words.lower()):
+        if w.isdigit():
+            total += int(w)
+        elif w in ONES or w in TENS:
+            total += ONES.index(w) if w in ONES else 20 + 10 * TENS.index(w)
+        else:
+            return None
+    return total
+
+
+def reckon(question):
+    """Small models are bad at sums, so code does them. -> '102.' or None"""
+    for m in SUM.finditer(re.sub(r"\b(what is|what's|calculate|compute)\b", ",", question, flags=re.I)):
+        a, b = number(m[1]), number(m[3])
+        if a is not None and b is not None:
+            return f"{a * b if m[2].lower() in ('times', 'multiplied by') else a + b if m[2].lower() == 'plus' else a - b}."
+    return None
+
+
 def clean(text, most):
     """One spoken line: no names in front, no quotes, no stage directions, ends at a sentence."""
     text = re.sub(r"\*[^*]*\*|\([^)]*\)|\[[^\]]*\]", " ", text.split("\n")[0])
@@ -116,6 +143,7 @@ class Echo:
     def __init__(self, model):
         self.model = model
         self.path = HERE / "echo/memory.md"
+        self.ready = (None, "")   # the last question and the answer shown for it
 
     def memory(self):
         return lines("echo/memory.md")
@@ -167,8 +195,12 @@ class Echo:
         return self._safe(self.SPEAK.format(q=question, w=wish), 140, 40, True)
 
     def hint(self, question):
-        """Words the player can say themselves."""
-        return self._safe(self.SPEAK.format(q=question, w="answer for me"), 110, 30, True)
+        """The answer to a question: shown to the player, and said aloud if they ask Echo to answer. It stays the same for both."""
+        asked, line = self.ready
+        if asked != question:
+            line = reckon(question) or self._safe(self.SPEAK.format(q=question, w="answer for me"), 110, 30, True)
+            self.ready = (question, line)
+        return line
 
     def chat(self, facts, text):
         return self._ask(f"Private channel, nobody else listens. {facts}\nThe human says: \"{text}\"\nAnswer them like a loyal friend, in one or two full sentences, and do not repeat the numbers.", 220, 70)

@@ -36,8 +36,10 @@ Hold a key and speak, or tap it and type.
 | Z | whoever called you: your own words are judged |
 | . | Echo, in private. During a talk Echo says it for you, as a machine would |
 
-- "Echo, tell them we carry tin ore": Echo answers for you.
-- "Echo, what should I say?": Echo shows you a line to say yourself. It also does so unasked now and then.
+- "Echo, answer for me": Echo answers the last question, up to five minutes later, with the same words it showed you. It also works when
+  you say it to the other captain (C, Z or the open microphone): Echo takes it and nobody judges it.
+- "Echo, tell them we carry tin ore": Echo says that for you.
+- "Echo, what should I say?": Echo shows you a line to say yourself, at the top left under the mission panel. It also does so unasked now and then.
 - After two answers by Echo in one talk, the others start to wonder why another unit keeps speaking.
 
 ## Suspicion
