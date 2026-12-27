@@ -76,3 +76,7 @@ still to be tried.
 The website is in `docs/`; its dialogue in `docs/talk.js` was recorded from this program.
 
 A fan project, not affiliated with the makers of Galaxy Unwritten. The game, llama.cpp and the AI models belong to their makers and have their own terms.
+
+## License
+
+[MIT](LICENSE)
