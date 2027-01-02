@@ -80,6 +80,11 @@ The website is in `docs/`; its dialogue in `docs/talk.js` was recorded from this
 
 A fan project, not affiliated with the makers of Galaxy Unwritten. The game, llama.cpp and the AI models belong to their makers and have their own terms.
 
+## Releasing
+
+Describe the new version at the top of [CHANGELOG.md](CHANGELOG.md), raise the number in `mod/LastHuman/mod.json` and push to `main`.
+[The release workflow](.github/workflows/release.yml) then adds the tag, the notes and the ZIP. A push without a new number releases nothing.
+
 ## License
 
 [MIT](LICENSE)
